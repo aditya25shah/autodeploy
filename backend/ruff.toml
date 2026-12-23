@@ -1,0 +1,11 @@
+target-version = "py313"
+line-length = 120
+
+[lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = [
+    "B008",  # FastAPI Depends/Query/Header in function defaults
+    "B904",  # FastAPI HTTPException raised inside except blocks
+    "E501",  # Handled by formatter / line readability
+    "E741",  # Short loop variable names
+]

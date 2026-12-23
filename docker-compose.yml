@@ -1,0 +1,61 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: autodeploy-backend
+    restart: unless-stopped
+    environment:
+      APP_NAME: ${APP_NAME:-AutoDeploy}
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      SECRET_KEY: ${SECRET_KEY:-change-me-in-production-with-a-strong-random-key}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      DATABASE_URL: ${DATABASE_URL:-sqlite:///./data/autodeploy.db}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:80,http://localhost:5173,http://localhost:3000}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+      GITHUB_DEFAULT_WORKFLOW: ${GITHUB_DEFAULT_WORKFLOW:-autodeploy-ci.yml}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost}
+      RENDER_DEPLOY_HOOK_URL: ${RENDER_DEPLOY_HOOK_URL:-}
+      DEPLOY_WEBHOOK_URL: ${DEPLOY_WEBHOOK_URL:-}
+      DEPLOY_WEBHOOK_TOKEN: ${DEPLOY_WEBHOOK_TOKEN:-}
+      DEPLOY_PROVIDER: ${DEPLOY_PROVIDER:-render}
+      DEPLOY_TARGET_URL: ${DEPLOY_TARGET_URL:-}
+    volumes:
+      - autodeploy_data:/app/data
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /api
+    container_name: autodeploy-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    expose:
+      - "80"
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: autodeploy-nginx
+    restart: unless-stopped
+    depends_on:
+      - backend
+      - frontend
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+
+volumes:
+  autodeploy_data:
